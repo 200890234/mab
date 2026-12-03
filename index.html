@@ -431,6 +431,45 @@
             background: linear-gradient(90deg, rgba(102,126,234,0) 0%, rgba(102,126,234,0.6) 100%);
         }
 
+        /* One-time intro video hint */
+        .intro-banner {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin: 6px 8px 2px;
+            padding: 6px 8px;
+            border-radius: 6px;
+            background: rgba(102, 126, 234, 0.16);
+            border: 1px solid rgba(102, 126, 234, 0.35);
+            font-size: 11px;
+            color: var(--text);
+        }
+        .intro-banner[hidden] { display: none; }
+        .intro-text { flex: 1; min-width: 0; line-height: 1.4; }
+        .intro-watch {
+            flex-shrink: 0;
+            height: 22px;
+            padding: 0 8px;
+            border-radius: 4px;
+            border: 1px solid var(--accent);
+            background: var(--accent);
+            color: #fff;
+            cursor: pointer;
+            font-size: 11px;
+        }
+        .intro-close {
+            flex-shrink: 0;
+            width: 18px;
+            height: 18px;
+            padding: 0;
+            border: none;
+            background: transparent;
+            color: var(--text-dim);
+            cursor: pointer;
+            font-size: 13px;
+            line-height: 1;
+        }
+        .intro-close:hover { color: var(--text); }
     </style>
 </head>
 <body>
@@ -498,6 +537,13 @@
             </button>
         </div>
 
+        <!-- One-time intro video hint (hidden once watched or dismissed) -->
+        <div class="intro-banner" id="introBanner" hidden>
+            <span class="intro-text" id="introText" data-i18n="introHint">New to MAB? Watch the intro video</span>
+            <button class="intro-watch" id="introWatch" data-i18n="introWatch">Watch</button>
+            <button class="intro-close" id="introClose" title="Dismiss">×</button>
+        </div>
+
         <div id="viewList"></div>
 
         <div class="status-bar">
@@ -537,6 +583,8 @@
         const I18N = {
             en: {
                 settings: 'Settings',
+                introHint: 'New to MAB? Watch the intro video',
+                introWatch: 'Watch',
                 launchAtStartup: 'Launch at startup',
                 language: 'Language',
                 theme: 'Theme',
@@ -554,6 +602,8 @@
             },
             zh: {
                 settings: '设置',
+                introHint: '第一次使用 MAB？看看介绍视频',
+                introWatch: '观看',
                 launchAtStartup: '开机自动启动',
                 language: '语言',
                 theme: '主题',
@@ -1059,6 +1109,25 @@
         updateBadgeEl.addEventListener('click', () => {
             window.electronAPI.openExternal('https://github.com/200890234/mab/releases/latest');
         });
+
+        // One-time intro video hint: shown until watched or dismissed, then never again
+        (function () {
+            const banner = document.getElementById('introBanner');
+            const watchBtn = document.getElementById('introWatch');
+            const closeBtn = document.getElementById('introClose');
+            function done() {
+                banner.hidden = true;
+                try { window.electronAPI.setConfig({ introSeen: true }); } catch (e) {}
+            }
+            watchBtn.addEventListener('click', () => {
+                try { window.electronAPI.openExternal('https://youtu.be/7sUzoNJp2FM'); } catch (e) {}
+                done();
+            });
+            closeBtn.addEventListener('click', done);
+            window.electronAPI.getConfig()
+                .then((cfg) => { if (cfg && cfg.introSeen !== true) banner.hidden = false; })
+                .catch(() => {});
+        })();
 
     </script>
 </body>

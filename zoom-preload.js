@@ -12,3 +12,15 @@ window.addEventListener('wheel', (e) => {
     ipcRenderer.send('zoom-wheel', delta);
 }, { passive: false });
 
+// Reload fallback: the main process handles F5 / Ctrl+R via before-input-event, but some
+// pages (e.g. rich web apps like ComfyUI) may swallow the key before it reaches it.
+window.addEventListener('keydown', (e) => {
+    const key = String(e.key || '');
+    const isF5 = (key === 'F5' || e.code === 'F5') && !e.metaKey && !e.altKey;
+    const isReload = (e.ctrlKey || e.metaKey) && !e.altKey && key.toLowerCase() === 'r';
+    if (!isF5 && !isReload) return;
+    e.preventDefault();
+    const hard = e.shiftKey || (isF5 && e.ctrlKey);
+    ipcRenderer.send('reload-page', hard);
+}, true);
+

@@ -31,6 +31,9 @@ try { app.setName('MAB'); } catch (e) { console.error('[init] set app name faile
 const APP_FULL_NAME = "Mervyn's AI Browser";
 // Optional sponsorship link shown in Help > About (and linked from the README / FUNDING.yml)
 const SPONSOR_URL = 'https://afdian.com/a/mervyn';
+// Intro video, opened in the system browser (Electron builds lack Widevine, so YouTube cannot
+// play reliably in an embedded view)
+const VIDEO_URL = 'https://youtu.be/7sUzoNJp2FM';
 
 let sidebarWidth = 220;
 const SIDEBAR_MIN_WIDTH = 140;
@@ -359,7 +362,9 @@ const STATE_VERSION = 1;
 const DEFAULT_CONFIG = {
     lang: 'en',
     theme: 'dark',
-    lock: { enabled: false, hash: '', salt: '', idleMinutes: 5 }
+    lock: { enabled: false, hash: '', salt: '', idleMinutes: 5 },
+    // false = the one-time "watch the intro video" hint has not been shown/dismissed yet
+    introSeen: false
 };
 
 // Validate the persisted lock settings (a broken file must never half-enable the lock)
@@ -384,7 +389,8 @@ function loadConfig() {
         return {
             lang: cfg.lang === 'zh' ? 'zh' : 'en',
             theme: cfg.theme === 'light' ? 'light' : 'dark',
-            lock: normalizeLock(cfg.lock)
+            lock: normalizeLock(cfg.lock),
+            introSeen: cfg.introSeen === true
         };
     } catch (e) {
         return { ...DEFAULT_CONFIG, lock: { ...DEFAULT_CONFIG.lock } };
@@ -1064,6 +1070,23 @@ function attachFindShortcut(wc, selfIsTarget = true) {
             exitFocusMode();
             return;
         }
+        // Browser-style reload for content pages: F5, Ctrl+R, and Ctrl+Shift+R (ignore cache).
+        // Chromium does not provide these in Electron, so pages had no refresh shortcut at all.
+        if (selfIsTarget) {
+            const isF5 = (key === 'F5' || input.code === 'F5') && !input.meta && !input.alt;
+            const isReload = (input.control || input.meta) && !input.alt && key.toLowerCase() === 'r';
+            if (isF5 || isReload) {
+                event.preventDefault();
+                // Ctrl+Shift+R and Ctrl+F5 also bypass the cache
+                const hardReload = input.shift || (isF5 && input.control);
+                console.log('[reload] shortcut:', key, 'hard=', hardReload, 'url=', wc.getURL());
+                try {
+                    if (hardReload) wc.reloadIgnoringCache();
+                    else wc.reload();
+                } catch (e) { /* ignore */ }
+                return;
+            }
+        }
         if (!(input.control || input.meta) || input.alt || input.shift) return;
         if (String(input.key).toLowerCase() !== 'f') return;
         event.preventDefault();
@@ -1311,13 +1334,14 @@ function showAboutDialog() {
         detail: isZh
             ? `版本 ${version}\n\n基于 Electron 构建的多会话 AI 浏览器，可并排打开 ${servicesList.map(t => t.name).join('、')} 等，每个会话相互独立并保留登录态。\n\n© 2026 Mervyn`
             : `Version ${version}\n\nA multi-session AI browser built with Electron. Open ${servicesList.map(t => t.name).join(', ')} side by side in isolated, persistent sessions.\n\n© 2026 Mervyn`,
-        buttons: isZh ? ['支持开发', '确定'] : ['Sponsor', 'OK'],
-        defaultId: 1,
-        cancelId: 1,
+        buttons: isZh ? ['观看视频', '支持开发', '确定'] : ['Watch video', 'Sponsor', 'OK'],
+        defaultId: 2,
+        cancelId: 2,
         icon: ico,
         noLink: true
     }).then(({ response }) => {
-        if (response === 0) shell.openExternal(SPONSOR_URL);
+        if (response === 0) shell.openExternal(VIDEO_URL);
+        else if (response === 1) shell.openExternal(SPONSOR_URL);
     });
 }
 
@@ -1469,6 +1493,8 @@ function getMenuItems() {
     ];
 
     const helpItems = [
+        { label: t('Watch Intro Video', '观看介绍视频'), action: 'watch-video' },
+        { separator: true },
         { label: t('Check for Updates', '检查更新'), action: 'check-update' },
         { label: t('About', '关于'), action: 'about' }
     ];
@@ -1507,6 +1533,7 @@ function runMenuAction(action, arg) {
         case 'devtools': if (wc) wc.toggleDevTools(); break;
         case 'check-update': checkForUpdateAndNotify(); break;
         case 'about': showAboutDialog(); break;
+        case 'watch-video': shell.openExternal(VIDEO_URL); break;
     }
 }
 
@@ -3129,7 +3156,17 @@ function createWindow() {
 
     // Ctrl+wheel zoom: zoom-preload.js listens inside the renderer and notifies the main process via
     // this channel. e.sender is the content view's webContents that initiated the wheel; setZoomLevel on it.
-    ipcMain.on('zoom-wheel', (e, delta) => {
+    // Reload requested by the renderer fallback (zoom-preload.js)
+ipcMain.on('reload-page', (event, hard) => {
+    const wc = event.sender;
+    if (!wc || wc.isDestroyed()) return;
+    console.log('[reload] via renderer, hard=', !!hard, 'url=', wc.getURL());
+    try {
+        if (hard) wc.reloadIgnoringCache();
+        else wc.reload();
+    } catch (e) { /* ignore */ }
+});
+ipcMain.on('zoom-wheel', (e, delta) => {
         const wc = e.sender;
         if (!wc || wc.isDestroyed()) return;
         const lvl = wc.getZoomLevel(); // synchronous return value (number)
