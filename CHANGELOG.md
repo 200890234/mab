@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.7.2
+
+### Improvements
+- Content pages now reload with `F5` / `Ctrl+R`, and force-reload (bypassing the cache) with `Ctrl+Shift+R` / `Ctrl+F5`. Electron ships no browser refresh shortcut, so pages previously had none. A renderer-side fallback covers pages that consume the key before the main-process handler (e.g. ComfyUI).
+- The intro video is reachable from `Help > Watch Intro Video` and from the About dialog; both open it in the system browser, since embedded playback would require Widevine.
+- New profiles see a one-time "watch the intro video" hint in the sidebar. Watching or dismissing it stores `introSeen` in `config.json` and it never appears again.
+- Both READMEs now embed the intro video right below the description.
+
 ## v1.7.1
 
 ### Improvements
