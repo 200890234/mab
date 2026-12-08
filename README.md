@@ -6,6 +6,12 @@ A multi-session AI browser built with Electron. Open ChatGPT, Gemini, Copilot, C
 
 English is the default UI language.
 
+## ▶ Intro video
+
+[![Watch the MAB intro video](https://img.youtube.com/vi/7sUzoNJp2FM/hqdefault.jpg)](https://youtu.be/7sUzoNJp2FM)
+
+**Watch on YouTube:** https://youtu.be/7sUzoNJp2FM
+
 ## Screenshot
 
 **Light mode**

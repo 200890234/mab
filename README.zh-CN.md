@@ -6,6 +6,12 @@
 
 默认界面语言为英文。
 
+## ▶ 介绍视频
+
+[![观看 MAB 介绍视频](https://img.youtube.com/vi/7sUzoNJp2FM/hqdefault.jpg)](https://youtu.be/7sUzoNJp2FM)
+
+**在 YouTube 观看：** https://youtu.be/7sUzoNJp2FM
+
 ## 软件截图
 
 **浅色模式**
