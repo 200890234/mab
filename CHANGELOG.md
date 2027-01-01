@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.7.3
+
+### Fixes
+- Fixed F5 / Ctrl+R appearing dead on pages that guard unload with `beforeunload` (for example ComfyUI with an unsaved workflow): Electron silently blocked the reload without showing any prompt. A browser-like "Leave site?" confirmation is now shown, and the page reloads only after the user confirms.
+- Reload shortcuts now also work while focus is in the sidebar or toolbar, reloading the active page.
+
 ## v1.7.2
 
 ### Improvements
