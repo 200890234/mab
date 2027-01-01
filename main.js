@@ -797,6 +797,27 @@ function createView(tool, partitionName, initialURL) {
     // page must have keyboard focus — the window 'focus' hook (setupWindowHooks) restores
     // it automatically when the window comes back to front.
     attachFindShortcut(wc);
+    // Pages with a beforeunload guard (e.g. ComfyUI with an unsaved workflow) would otherwise
+    // silently block reload/navigation: Electron respects beforeunload and shows no prompt, so
+    // F5 looked dead. Ask the user first, then leave only if they confirm (browser-like).
+    wc.on('will-prevent-unload', (event) => {
+        const isZh = appConfig.lang === 'zh';
+        const choice = dialog.showMessageBoxSync({
+            type: 'question',
+            buttons: [isZh ? '离开' : 'Leave', isZh ? '取消' : 'Cancel'],
+            defaultId: 1,
+            cancelId: 1,
+            noLink: true,
+            message: isZh ? '离开此网站？' : 'Leave site?',
+            detail: isZh ? '您所做的更改可能不会被保存。' : 'Changes you made may not be saved.'
+        });
+        if (choice === 0) {
+            console.log('[reload] user confirmed leaving:', wc.getURL());
+            event.preventDefault(); // allow the unload
+        } else {
+            console.log('[reload] user cancelled leaving:', wc.getURL());
+        }
+    });
     // Track downloads for this partition (registered once per session). The save dialog is
     // Chromium's own: we only record progress, never open a second dialog.
     ensureDownloadWatcher(wc.session);
@@ -1071,18 +1092,20 @@ function attachFindShortcut(wc, selfIsTarget = true) {
             return;
         }
         // Browser-style reload for content pages: F5, Ctrl+R, and Ctrl+Shift+R (ignore cache).
-        // Chromium does not provide these in Electron, so pages had no refresh shortcut at all.
-        if (selfIsTarget) {
-            const isF5 = (key === 'F5' || input.code === 'F5') && !input.meta && !input.alt;
-            const isReload = (input.control || input.meta) && !input.alt && key.toLowerCase() === 'r';
-            if (isF5 || isReload) {
+        // Works from the sidebar/toolbar too (e.g. right after clicking a bookmark): in that case
+        // it reloads the active content view instead of the chrome view.
+        const isF5 = (key === 'F5' || input.code === 'F5') && !input.meta && !input.alt;
+        const isReload = (input.control || input.meta) && !input.alt && key.toLowerCase() === 'r';
+        if (isF5 || isReload) {
+            const target = selfIsTarget ? wc : getActiveWebContents();
+            if (target && !target.isDestroyed()) {
                 event.preventDefault();
                 // Ctrl+Shift+R and Ctrl+F5 also bypass the cache
                 const hardReload = input.shift || (isF5 && input.control);
-                console.log('[reload] shortcut:', key, 'hard=', hardReload, 'url=', wc.getURL());
+                console.log('[reload] shortcut:', key, 'hard=', hardReload, 'url=', target.getURL());
                 try {
-                    if (hardReload) wc.reloadIgnoringCache();
-                    else wc.reload();
+                    if (hardReload) target.reloadIgnoringCache();
+                    else target.reload();
                 } catch (e) { /* ignore */ }
                 return;
             }
